@@ -1,0 +1,4 @@
+requests
+pyzotero
+python-dotenv
+scholarly  # optional, only if you want Google Scholar scraping

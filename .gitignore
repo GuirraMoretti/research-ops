@@ -1,0 +1,25 @@
+# Environment variables
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+
+# LaTeX
+*.aux
+*.log
+*.toc
+*.out
+*.pdf
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.gz
+
+# Project Specific
+workspace/pdfs/
+.antigravitycli/
