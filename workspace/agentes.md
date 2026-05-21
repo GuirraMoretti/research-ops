@@ -44,7 +44,7 @@ sequenceDiagram
 
 ## 📚 2. Agente Bibliotecário (`bibliotecario`)
 
-O **Bibliotecário** gerencia a triagem do inbox, a integração com o gerenciador de referências Zotero, o download seguro de PDFs e o fluxo de descarte de literatura indesejada.
+O **Bibliotecário** gerencia a triagem do inbox, a integração com o gerenciador de referências Zotero, o download seguro de PDFs, o descarte de papers indesejados e a contextualização analítica com base nas conjecturas ativas do [diario_pesquisa.md](file:///home/gui/template/workspace/diario_pesquisa.md).
 
 ### 📋 Scripts e Componentes
 1. **[zotero_manager.py](file:///home/gui/template/.gemini/skills/bibliotecario/scripts/zotero_manager.py):**
@@ -61,6 +61,7 @@ O **Bibliotecário** gerencia a triagem do inbox, a integração com o gerenciad
 ### 💡 Propostas de Melhoria para o Bibliotecário
 * **Automatização de Tags e Pastas:** Criar regras para que o Bibliotecário insira tags no Zotero de acordo com a área temática identificada no abstract (ex: categorizar artigos de "Web Design" e "Rust" automaticamente).
 * **Parser de Referências:** Permitir ler a lista de referências bibliográficas ao final do PDF do artigo promovido para sugerir novas buscas e novos DOIs com base nos trabalhos citados relevantes (*citation chaining*).
+* **Verificação Cruzada de Hipóteses (Aprendizado Contínuo):** Automatizar o Bibliotecário para confrontar cada paper lido com as conjecturas e hipóteses em [diario_pesquisa.md](file:///home/gui/template/workspace/diario_pesquisa.md), reportando automaticamente argumentos de apoio ou contestação identificados na literatura.
 
 ---
 
