@@ -8,11 +8,12 @@ Comportamento:
 - Escreve resultados consolidados em `workspace/inbox_pesquisa.md` no formato de checklist.
 
 Uso:
-python .gemini/scripts/buscador_cli.py --query "product operations" --mode theme --limit 20 --allow-scholar no
+python .agent/skills/buscador/scripts/buscador_cli.py --query "product operations" --mode theme --limit 20 --allow-scholar no
 """
 import argparse
 import json
 import os
+import re
 import sys
 import textwrap
 from datetime import datetime
@@ -24,7 +25,13 @@ except Exception:
     from discovery_engine import search_crossref
 
 import requests
-import subprocess
+from pathlib import Path
+
+try:
+    from common import INBOX_PATH, append_text, normalize_doi, normalize_title, project_path
+except ImportError:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from common import INBOX_PATH, append_text, normalize_doi, normalize_title, project_path
 
 def semantic_scholar_lookup(doi):
     if not doi:
@@ -66,40 +73,6 @@ def scholar_search(query, limit=10):
         return []
     return results
 
-def gemini_web_search(query, limit=10):
-    """Tenta usar o CLI `gemini web-search --engine google_web_search` quando disponível.
-    Retorna lista de itens (dicionários) ou [] em caso de falha.
-    """
-    cmd = ['gemini', 'web-search', '--engine', 'google_web_search', '--query', query, '--limit', str(limit)]
-    try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
-        out = proc.stdout.strip()
-        if not out:
-            return []
-        # Tentar interpretar como JSON
-        try:
-            data = json.loads(out)
-            # Espera-se que seja uma lista de resultados
-            if isinstance(data, list):
-                return data
-            # Se for um object com campo 'results'
-            if isinstance(data, dict) and 'results' in data:
-                return data['results']
-        except Exception:
-            # Não JSON — encapsular saída bruta como um único item
-            return [{
-                'title': query,
-                'authors': '',
-                'year': '',
-                'venue': 'google_web_search',
-                'doi': '',
-                'abstract': out,
-                'url': ''
-            }]
-    except Exception:
-        return []
-    return []
-
 def to_checklist_item(item):
     year = item.get('year') or ''
     title = item.get('title') or 'Sem título'
@@ -110,43 +83,65 @@ def to_checklist_item(item):
         authors_str = str(authors or '')
     venue = item.get('venue') or ''
     abstract = item.get('abstract') or ''
-    doi = item.get('doi') or item.get('url') or ''
+    doi = normalize_doi(item.get('doi')) or item.get('url') or ''
     link = doi if doi else '[LINK NÃO ENCONTRADO - BUSCA MANUAL]'
+
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
 
     # tornar resumo curto
     resumo = textwrap.shorten(abstract.replace('\n', ' '), width=400, placeholder='...')
 
     lines = []
     lines.append(f"- [ ] **[{year}] {title}**")
+    lines.append(f"  - *Adicionado em:* {now}")
     lines.append(f"  - *Autores:* {authors_str}")
     lines.append(f"  - *Fonte:* {venue}")
     lines.append(f"  - *Resumo Rápido:* {resumo}")
     lines.append(f"  - *Link/DOI:* {link}")
     return '\n'.join(lines)
 
-def write_inbox(items, path='workspace/inbox_pesquisa.md'):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    header = f"# Inbox de Pesquisa — gerado em {datetime.utcnow().isoformat()}Z\n\n"
+def write_inbox(items, path=INBOX_PATH, dry_run=False):
+    path = project_path(path)
     existing = ''
-    if os.path.exists(path):
-        with open(path, 'r', encoding='utf-8') as f:
+    if path.exists():
+        with path.open('r', encoding='utf-8') as f:
             existing = f.read()
 
-    with open(path, 'w', encoding='utf-8') as f:
-        f.write(header)
-        for it in items:
-            f.write(to_checklist_item(it) + "\n\n")
-        # preserve previous content after a separator
-        if existing:
-            f.write("---\n\n")
-            f.write(existing)
+    existing_dois = {
+        normalize_doi(value)
+        for value in re.findall(r'https://doi.org/([^\s\)]+)', existing)
+    }
+    existing_titles = {
+        normalize_title(value)
+        for value in re.findall(r'(?:^\d+\.|^- \[[ x]\]) \*\*\[[^\]]*\] (.*?)\*\*', existing, re.MULTILINE)
+    }
+    filtered = []
+    for item in items:
+        doi = normalize_doi(item.get('doi'))
+        title = normalize_title(item.get('title'))
+        if (doi and doi in existing_dois) or (title and title in existing_titles):
+            continue
+        filtered.append(item)
+
+    if not filtered:
+        print('[i] Nenhum item novo para adicionar ao inbox.')
+        return 0
+
+    content = ''.join(to_checklist_item(item) + "\n\n" for item in filtered)
+    if dry_run:
+        print(content, end='')
+        return len(filtered)
+
+    separator = "\n\n" if existing and not existing.endswith("\n\n") else ""
+    append_text(path, separator + content)
+    return len(filtered)
 
 def dedupe_by_doi_title(items):
     seen = set()
     out = []
     for it in items:
-        doi = (it.get('doi') or '').lower()
-        title = (it.get('title') or '').strip().lower()
+        doi = normalize_doi(it.get('doi'))
+        title = normalize_title(it.get('title'))
         key = doi if doi else title
         if not key:
             key = json.dumps(it, sort_keys=True)
@@ -159,8 +154,9 @@ def dedupe_by_doi_title(items):
 def load_context_filters(path='workspace/contexto_pesquisa.md'):
     filters = {'min_year': 2022, 'languages': ['pt','en'], 'exclude_grey': True}
     try:
-        if os.path.exists(path):
-            with open(path, 'r', encoding='utf-8') as f:
+        path = project_path(path)
+        if path.exists():
+            with path.open('r', encoding='utf-8') as f:
                 txt = f.read()
             # procura por padrão de ano: "Apenas artigos de 2022"
             import re
@@ -233,23 +229,14 @@ def main():
     parser.add_argument('--mode', choices=['keyword','theme'], default='keyword')
     parser.add_argument('--limit', type=int, default=15)
     parser.add_argument('--allow-scholar', choices=['yes','no'], default='no')
+    parser.add_argument('--dry-run', action='store_true', help='Exibe resultados sem alterar o inbox')
     args = parser.parse_args()
 
     q = args.query.strip()
     items = []
 
-    # 1) Gemini native web search (google_web_search) — obrigatório quando disponível
-    try:
-        gw = gemini_web_search(q, limit=args.limit)
-        if gw:
-            items.extend(gw)
-            print(f"[+] google_web_search: {len(gw)} resultados")
-        else:
-            print("[i] google_web_search não retornou resultados ou não disponível; fallback para CrossRef")
-    except Exception as e:
-        print(f"[!] Erro google_web_search: {e}")
-
-    # 2) CrossRef (discovery_engine)
+    # 1) CrossRef (discovery_engine). A busca web do workspace permanece a
+    # cargo do agente Antigravity/Codex, sem dependência de um CLI específico.
     try:
         items_cr = search_crossref(q, limit=args.limit)
         items.extend(items_cr)
@@ -298,8 +285,9 @@ def main():
             it['title'] = f"{it.get('title','Sem título')} (RELACIONADO - SEM PALAVRA-CHAVE)"
 
     # 7) Export to inbox
-    write_inbox(items)
-    print(f"[+] Escritos {len(items)} itens em workspace/inbox_pesquisa.md")
+    written = write_inbox(items, dry_run=args.dry_run)
+    prefix = "[dry-run]" if args.dry_run else "[+]"
+    print(f"{prefix} Processados {written} itens em workspace/inbox_pesquisa.md")
 
 if __name__ == '__main__':
     main()
