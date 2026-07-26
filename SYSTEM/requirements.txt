@@ -1,0 +1,4 @@
+requests==2.34.2
+pyzotero==1.13.2
+python-dotenv==1.2.2
+bibtexparser==1.4.4
