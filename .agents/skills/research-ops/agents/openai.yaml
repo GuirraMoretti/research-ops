@@ -1,0 +1,4 @@
+interface:
+  display_name: "Research-Ops"
+  short_description: "Operações acadêmicas em uma única skill"
+  default_prompt: "Use $research-ops para executar uma operação acadêmica com prévia e segurança."

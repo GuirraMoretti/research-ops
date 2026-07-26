@@ -1,5 +1,6 @@
 # Environment variables
 .env
+WORKSPACE/.env
 
 # Python
 __pycache__/
@@ -7,6 +8,13 @@ __pycache__/
 *$py.class
 venv/
 .venv/
+.coverage
+coverage.xml
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
 
 # LaTeX
 *.aux
@@ -21,5 +29,20 @@ venv/
 *.gz
 
 # Project Specific
-workspace/pdfs/
+WORKSPACE/pdfs/
+# Transcrições revisadas/sanitizadas podem ser versionadas.
+# Mídia, transcrições brutas e mapas de identidade permanecem locais.
+WORKSPACE/transcricoes/originais/
+WORKSPACE/transcricoes/regras_anonimizacao.json
+WORKSPACE/transcricoes/**/*.mp4
+WORKSPACE/transcricoes/**/*.mov
+WORKSPACE/transcricoes/**/*.mkv
+WORKSPACE/transcricoes/**/*.avi
+WORKSPACE/transcricoes/**/*.webm
+WORKSPACE/transcricoes/**/*.m4a
+WORKSPACE/transcricoes/**/*.mp3
+WORKSPACE/transcricoes/**/*.wav
+WORKSPACE/transcricoes/**/*.flac
 .antigravitycli/
+.research-ops/
+SYSTEM/.state/

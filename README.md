@@ -1,93 +1,403 @@
-# 🏛️ Assistente de Engenharia Acadêmica
+# Research-Ops
 
-Este repositório contém a infraestrutura e o ecossistema de um **Assistente de Engenharia Acadêmica** avançado. O sistema foi desenvolvido para atuar na descoberta inteligente de literatura científica, gerenciamento bibliográfico no Zotero e sincronização contínua com projetos Overleaf via Git Subtree.
+Research-Ops é uma central local para operações de pesquisa acadêmica. O projeto
+descobre literatura científica, mantém um inbox cumulativo, integra Zotero e
+BibTeX, baixa PDFs Open Access, sincroniza o manuscrito com o Overleaf, sanitiza
+transcrições e atualiza sua própria camada de sistema com rollback seguro.
 
-A arquitetura do projeto separa estritamente a tomada de decisões de alto nível (Orquestrador) da execução de tarefas de infraestrutura e API (Skills e Scripts), garantindo robustez, resiliência e controle absoluto para o pesquisador.
+Há duas formas equivalentes de uso:
 
----
+- **linguagem natural:** uma única skill `/research-ops` interpreta o pedido e
+  carrega somente o contrato necessário;
+- **terminal:** `python3 research.py` oferece uma CLI determinística para todas
+  as operações.
 
-## 🧭 Arquitetura de Componentes
+Toda operação mutável apresenta uma prévia por padrão. Nada é persistido sem
+`--apply`.
 
-O ecossistema é organizado em três camadas fundamentais:
+## Requisitos
 
-```mermaid
-graph TD
-    A[AGENTS.md Orquestrador Central] -->|Classifica e delega| B{Tipo de Interação}
-    B -->|Inquiry| C[Chat / Planejamento Textual]
-    B -->|Directive| D[Skills Specialists .agent/skills/]
+- Python 3.10, 3.11 ou 3.12;
+- Git;
+- `latexmk` para sincronizações Overleaf que compilam o manuscrito;
+- credenciais Zotero apenas para operações de biblioteca;
+- e-mail Unpaywall apenas para downloads de PDF.
 
-    D -->|Executa Scripts| E[Python / Git Automation]
-    E -->|Salva descobertas| F[workspace/inbox_pesquisa.md]
-    E -->|Lê diretrizes e filtros| G[workspace/contexto_pesquisa.md]
-    E -->|Filtra papers rejeitados| H[workspace/blacklist.md]
+## Instalação
+
+```bash
+git clone https://github.com/GuirraMoretti/research-ops.git
+cd research-ops
+
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+
+python3 research.py doctor
 ```
 
-### 1. Orquestração e Regras (`AGENTS.md`)
-O arquivo [AGENTS.md](AGENTS.md) atua como a constituição compartilhada por Antigravity e Codex. Ele impõe as regras de comportamento do agente no chat, garantindo que o contexto seja economizado através de um protocolo rígido de gatilhos (Inquiry vs Directive).
+No Windows PowerShell, ative a virtualenv com:
 
-### 2. O Banco de Dados Plano (`workspace/`)
-A pasta [workspace/](workspace/) serve como a única fonte da verdade e repositório de dados estruturados para o assistente:
-* **[contexto_pesquisa.md](workspace/contexto_pesquisa.md):** Define o escopo da literatura, palavras-chave e filtros temporais.
-* **[inbox_pesquisa.md](workspace/inbox_pesquisa.md):** Registro cumulativo, *append-only*, que atua como porta de entrada dos artigos científicos encontrados pelas skills.
-* **[blacklist.md](workspace/blacklist.md):** Contém DOIs e títulos normalizados de artigos descartados para assegurar que nunca sejam sugeridos novamente.
-* **[pdfs/](workspace/pdfs/):** Repositório local onde os arquivos PDF completos dos artigos promovidos são armazenados.
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
 
-### 3. As Skills Especialistas (`.agent/skills/`)
-Localizadas em [.agent/skills/](.agent/skills/), elas são módulos focados com responsabilidades isoladas:
-* **[buscador](.agent/skills/buscador/SKILL.md):** Responsável pelo querying estruturado em bases científicas globais (Semantic Scholar, OpenAlex, etc.) e classificação inteligente de relevância.
-* **[bibliotecario](.agent/skills/bibliotecario/SKILL.md):** Faz a ponte com o Zotero (via PyZotero), resolve metadados (via CrossRef) e faz downloads de PDFs completos.
-* **[sincronizador](.agent/skills/sincronizador/SKILL.md):** Automatiza operações seguras do `git subtree` para manter o projeto LaTeX sincronizado com o Overleaf.
+## Configuração
 
-Os scripts que alteram o inbox, Zotero, PDFs ou blacklist oferecem `--dry-run` quando aplicável. Use esse modo para revisar os efeitos antes de persistir alterações.
+### Contexto da pesquisa
 
-> Em workspaces gerenciados que reservam `.agents/` como somente leitura, as skills permanecem em `.agent/skills/`. Antigravity mantém compatibilidade com esse caminho e o Codex recebe o registro das skills pelo `AGENTS.md` da raiz.
+Edite `WORKSPACE/contexto_pesquisa.md`:
 
----
+```markdown
+# Contexto de Pesquisa: Meu tema
 
-## 🚀 Instalação e Configuração
+## Objetivo
+Descrever o objetivo científico.
 
-### Requisitos Prévios
-* Python 3.10+
-* Git instalado e configurado
-* Conta no Zotero e no Overleaf
+## Filtros de Busca
+- Idiomas: Qualquer idioma
+- Período: 2022 - 2026
+- Score Mínimo: 0
 
-### Passos de Instalação
+## Palavras-Chave
+- "Product Operations"
+- Software
+```
 
-1. **Clonar e acessar o repositório:**
-   ```bash
-   git clone <repo-url>
-   cd template
-   ```
+Quando `search` não recebe uma consulta, ele monta a busca usando a seção
+`Palavras-Chave`. Período e idioma são filtros técnicos. Seções iniciadas por
+`## Notas` são orientação humana e não são aplicadas automaticamente pelo motor.
 
-2. **Configurar o Ambiente Virtual (venv) e instalar as dependências:**
-   ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt
-   ```
+### Integrações opcionais
 
-3. **Configuração de Variáveis de Ambiente:**
-   Crie um arquivo `.env` na raiz do projeto (ou utilize o arquivo `~/.env` no seu diretório home) com base no [.env.example](.env.example):
-   ```bash
-   cp .env.example .env
-   ```
-   Abra o `.env` e preencha as suas credenciais:
-   ```env
-   ZOTERO_API_KEY=seu_api_key_do_zotero
-   ZOTERO_GROUP_ID=seu_group_id_do_zotero
-   ZOTERO_PRODUCTION_COLLECTION_ID=id_da_colecao_de_producao
-   ```
+Crie a configuração local:
 
----
+```bash
+cp SYSTEM/examples/env.example WORKSPACE/.env
+chmod 600 WORKSPACE/.env
+```
 
-## 📖 Protocolos Operacionais (Como Interagir)
+Preencha somente o que for usar:
 
-O assistente classifica cada mensagem de acordo com a sua intenção:
+```dotenv
+ZOTERO_API_KEY=
+ZOTERO_GROUP_ID=
+ZOTERO_PRODUCTION_COLLECTION_ID=
+UNPAYWALL_EMAIL=
+```
 
-### Conversando e Planejando (Inquiry)
-* **Gatilho:** "Quero estudar alternativas para o backend do sistema", "Vou ler o artigo X para entender o design".
-* **Comportamento:** O assistente apenas conversará e ajudará a ajustar o planejamento ou o arquivo [contexto_pesquisa.md](workspace/contexto_pesquisa.md). Nenhuma skill de busca ou script de código será disparado.
+Credenciais reais ficam em `WORKSPACE/.env` e não são versionadas.
 
-### Executando Ações (Directive)
-* **Gatilho:** `/buscar "linguagens de programação funcionais"`, "Promova o artigo de DOI 10.1145/..." ou "Envie as mudanças locais para o Overleaf".
-* **Comportamento:** O assistente executará a skill correspondente de forma automatizada e retornará o feedback de sucesso ou erro diretamente no chat.
+## Uso pela skill única
+
+Em clientes que registram slash commands:
+
+```text
+/research-ops
+/research-ops pesquise artigos sobre "Product Operations"
+/research-ops mostre os artigos novos
+/research-ops leve os artigos 1 e 2 ao Zotero
+/research-ops baixe o PDF do DOI 10.1234/exemplo
+/research-ops mostre o status do Overleaf
+```
+
+Em sessões do Codex, use a skill pelo nome:
+
+```text
+$research-ops pesquise artigos sobre "Product Operations"
+$research-ops leve os artigos 1 e 2 ao Zotero
+```
+
+Também funciona com linguagem natural:
+
+```text
+Use research-ops para sincronizar o BibTeX.
+Use research-ops para sanitizar WORKSPACE/transcricoes/originais/entrevista.html.
+```
+
+O router em `.agents/skills/research-ops/SKILL.md` escolhe um contrato em
+`modes/`. Os modos são instruções da mesma skill, não agentes independentes.
+
+## Uso direto no terminal
+
+### Ver todos os comandos
+
+```bash
+python3 research.py --help
+python3 research.py search --help
+python3 research.py library --help
+```
+
+### Diagnóstico
+
+```bash
+python3 research.py doctor
+python3 research.py doctor --json
+python3 research.py doctor --strict
+```
+
+O modo normal é offline-first. `--strict` adiciona testes de rede somente
+leitura para integrações configuradas.
+
+### Busca acadêmica
+
+Prévia de uma busca contextual:
+
+```bash
+python3 research.py search "Product Operations"
+```
+
+Correspondência exata:
+
+```bash
+python3 research.py search "Product Operations" --exact
+```
+
+Usar as palavras-chave do contexto:
+
+```bash
+python3 research.py search
+```
+
+Controlar coleta e seleção:
+
+```bash
+python3 research.py search "Product Operations" --fetch-limit 200 --limit 30
+```
+
+Depois de revisar a prévia, persistir os resultados:
+
+```bash
+python3 research.py search "Product Operations" --apply
+```
+
+A busca consulta OpenAlex, Semantic Scholar, Crossref e DBLP. Falhas isoladas
+degradam graciosamente. Os resultados são combinados, deduplicados por DOI ou
+título, filtrados pela blacklist e descartados quando `score <= 0`.
+
+### Inbox
+
+As descobertas ficam em `WORKSPACE/inbox_pesquisa.md`. A skill pode listar e
+resolver números em linguagem natural:
+
+```text
+/research-ops mostre os artigos ativos
+/research-ops leve todos ao Zotero, exceto o 3
+```
+
+O inbox é cumulativo. Itens processados são preservados no histórico; novas
+descobertas nunca apagam ou reordenam blocos históricos.
+
+### Zotero e BibTeX
+
+Adicionar por DOI ou URL:
+
+```bash
+python3 research.py library add "10.1234/exemplo"
+python3 research.py library add "10.1234/exemplo" --apply
+```
+
+Promover para a coleção de produção e tentar baixar o PDF:
+
+```bash
+python3 research.py library promote "10.1234/exemplo"
+python3 research.py library promote "10.1234/exemplo" --apply
+```
+
+Sincronizar coleção, estado e BibTeX:
+
+```bash
+python3 research.py library sync
+python3 research.py library sync --apply
+```
+
+Identificar duplicatas:
+
+```bash
+python3 research.py library dedupe
+```
+
+Excluir as duplicatas revisadas exige duas autorizações:
+
+```bash
+python3 research.py library dedupe --apply --confirm-delete
+```
+
+Descartar preservando o histórico:
+
+```bash
+python3 research.py library discard "10.1234/exemplo"
+python3 research.py library discard "10.1234/exemplo" --apply
+```
+
+Blacklist e remoção física do PDF são opções independentes:
+
+```bash
+python3 research.py library discard "10.1234/exemplo" --blacklist
+python3 research.py library discard "10.1234/exemplo" \
+  --blacklist --remove-pdf --apply
+```
+
+### PDFs Open Access
+
+```bash
+python3 research.py pdf get "10.1234/exemplo"
+python3 research.py pdf get "10.1234/exemplo" --apply
+
+python3 research.py pdf all
+python3 research.py pdf all --apply
+```
+
+Os downloads usam Unpaywall, convertem links arXiv quando necessário, rejeitam
+HTML e validam a assinatura `%PDF` antes da substituição atômica.
+
+### Overleaf
+
+Consultar o estado:
+
+```bash
+python3 research.py overleaf status
+```
+
+Receber alterações:
+
+```bash
+python3 research.py overleaf pull
+python3 research.py overleaf pull --apply
+```
+
+Enviar alterações:
+
+```bash
+python3 research.py overleaf push
+python3 research.py overleaf push --apply
+```
+
+Pull e push exigem árvore Git limpa. Push exige pull recente. O manuscrito é
+compilado com `latexmk`, e conflitos nunca são resolvidos automaticamente.
+
+### Transcrições do noScribe
+
+Criar o modelo de regras:
+
+```bash
+python3 research.py transcript init
+python3 research.py transcript init --apply
+```
+
+Edite `WORKSPACE/transcricoes/regras_anonimizacao.json` e gere uma cópia
+sanitizada:
+
+```bash
+python3 research.py transcript sanitize \
+  WORKSPACE/transcricoes/originais/entrevista.html \
+  --rules WORKSPACE/transcricoes/regras_anonimizacao.json
+
+python3 research.py transcript sanitize \
+  WORKSPACE/transcricoes/originais/entrevista.html \
+  --rules WORKSPACE/transcricoes/regras_anonimizacao.json \
+  --redact-dates --apply
+```
+
+São aceitos HTML, TXT e VTT. O original nunca é modificado. E-mails, URLs, CPF,
+CNPJ, telefones, IPs, caminhos e rótulos de falantes são tratados
+automaticamente. Datas só são substituídas com `--redact-dates`.
+
+Uma saída existente requer `--overwrite --apply`. A cópia sempre precisa de
+revisão humana para identificadores indiretos.
+
+### Integridade, atualização e rollback
+
+Verificar os arquivos instalados:
+
+```bash
+python3 research.py system check
+python3 research.py system check --json
+```
+
+Pré-visualizar uma atualização:
+
+```bash
+python3 research.py system update --version 0.4.0
+python3 research.py system update --source /caminho/release
+```
+
+Aplicar depois da revisão:
+
+```bash
+python3 research.py system update --version 0.4.0 --apply
+```
+
+Pré-visualizar e aplicar rollback:
+
+```bash
+python3 research.py system rollback
+python3 research.py system rollback --apply
+```
+
+O manifesto é uma lista positiva da camada substituível. Updates criam backup,
+não modificam `WORKSPACE`, não criam commits e bloqueiam downgrade salvo
+`--allow-downgrade`.
+
+## Arquitetura
+
+```text
+AGENTS.md
+└── .agents/skills/research-ops/
+    ├── SKILL.md                 # router de linguagem natural
+    ├── agents/openai.yaml       # metadados de interface
+    └── modes/                   # contratos carregados sob demanda
+        ├── _shared.md
+        ├── search.md
+        ├── inbox.md
+        ├── library.md
+        ├── pdf.md
+        ├── overleaf.md
+        ├── transcript.md
+        ├── doctor.md
+        └── system.md
+
+research.py                      # entrypoint único
+└── SYSTEM/src/research_ops/     # lógica determinística e integrações
+
+WORKSPACE/                       # dados permanentes do pesquisador
+```
+
+Responsabilidades:
+
+- `AGENTS.md`: decide entre conversa e diretiva;
+- `research-ops/SKILL.md`: detecta a intenção;
+- `modes/*.md`: define o contrato de uso;
+- `research.py`: executa o subcomando;
+- `research_ops`: implementa regras, APIs e segurança;
+- `WORKSPACE`: contém todos os dados científicos do usuário.
+
+Consulte também:
+
+- `SYSTEM/docs/architecture.md`;
+- `SYSTEM/docs/data-contract.md`.
+
+## Segurança operacional
+
+- prévia é o padrão;
+- `--dry-run` continua aceito como alias temporário da prévia;
+- `--apply` autoriza persistência;
+- locks evitam escritas concorrentes;
+- arquivos são substituídos atomicamente;
+- o inbox é append-only;
+- credenciais não são rastreadas;
+- updates e rollbacks protegem integralmente `WORKSPACE`;
+- ambiguidades, conflitos e falhas de validação interrompem a operação.
+
+## Desenvolvimento
+
+```bash
+python -m pip install -e ".[dev]"
+ruff check .
+pytest
+python3 SYSTEM/scripts/build_manifest.py
+git diff --exit-code SYSTEM/manifest.json
+```
+
+O CI executa Python 3.10–3.12 em Linux e Windows, valida o manifesto, aplica
+lint, testes com cobertura e o diagnóstico do ambiente.
