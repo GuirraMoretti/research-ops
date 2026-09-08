@@ -13,7 +13,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from .config import ProjectPaths, load_project_env, project_env_path
+from .config import ProjectPaths, active_addons, load_project_env, project_env_path
 from .system_update import SystemUpdater
 
 
@@ -99,15 +99,6 @@ class Doctor:
                     f"{project_env_path(self.paths)}"
                 ),
             )
-        zotero_keys = ("ZOTERO_API_KEY", "ZOTERO_GROUP_ID")
-        if all(env.get(key, "").strip() for key in zotero_keys):
-            self.add("zotero-config", "ok", "credenciais opcionais configuradas")
-        else:
-            self.add(
-                "zotero-config",
-                "warn",
-                "Zotero não configurado; busca e trabalho local continuam disponíveis",
-            )
         if env.get("UNPAYWALL_EMAIL", "").strip():
             self.add("unpaywall-config", "ok", "e-mail de contato configurado")
         else:
@@ -117,6 +108,33 @@ class Doctor:
                 "UNPAYWALL_EMAIL ausente; downloads de PDF ficarão bloqueados",
             )
         return env
+
+    def _addons(self, env: dict[str, str]) -> None:
+        """Report addon status grouped as active / inactive."""
+        addons = active_addons(self.paths, env)
+
+        _labels = {
+            "zotero": "Zotero — biblioteca de referências",
+            "overleaf": "Overleaf — sincronização LaTeX",
+            "conferences": "Conferências — submissões e reviews",
+        }
+        _hints = {
+            "zotero": "configure ZOTERO_API_KEY e ZOTERO_GROUP_ID em WORKSPACE/.env",
+            "overleaf": (
+                "configure OVERLEAF_ENABLED=true em WORKSPACE/.env "
+                "e git remote add overleaf <URL>"
+            ),
+            "conferences": "addon ativado automaticamente com o primeiro 'conference add'",
+        }
+
+        for addon_id, is_active in addons.items():
+            label = _labels.get(addon_id, addon_id)
+            if is_active:
+                self.add(f"addon:{addon_id}", "ok", f"ativo — {label}")
+            else:
+                hint = _hints.get(addon_id, "configure para ativar")
+                self.add(f"addon:{addon_id}", "warn", f"inativo — {hint}")
+
 
     def _structure(self) -> None:
         required = [
@@ -315,6 +333,7 @@ class Doctor:
         self._python()
         self._dependencies()
         env = self._credentials()
+        self._addons(env)
         self._structure()
         self._git()
         if strict:

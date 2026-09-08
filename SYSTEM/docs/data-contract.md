@@ -10,8 +10,10 @@ O atualizador nunca cria, substitui, move ou remove:
 
 - `WORKSPACE/**`, inclusive `WORKSPACE/latex/**`;
 - `WORKSPACE/.env` e outros arquivos de credenciais;
-- PDFs, BibTeX, manuscritos, diário, inbox e dados derivados da pesquisa.
-- transcrições brutas, regras de pseudonimização e cópias sanitizadas.
+- PDFs, BibTeX, manuscritos, diário, inbox e dados derivados da pesquisa;
+- transcrições brutas (`originais/`), regras de pseudonimização e cópias sanitizadas (`sanitizadas/`);
+- submissões, reviews e landing pages de conferências (`conferencias/**`);
+- arquivos adicionais de suporte conceitual e instrumental (`suporte/**`).
 
 Esses arquivos pertencem ao pesquisador. Testes de update e rollback calculam
 SHA-256 de todos os arquivos em `WORKSPACE/` antes e depois de cada operação.

@@ -1,6 +1,7 @@
 .agents/skills/research-ops/SKILL.md
 .agents/skills/research-ops/agents/openai.yaml
 .agents/skills/research-ops/modes/_shared.md
+.agents/skills/research-ops/modes/conference.md
 .agents/skills/research-ops/modes/doctor.md
 .agents/skills/research-ops/modes/inbox.md
 .agents/skills/research-ops/modes/library.md
@@ -17,13 +18,19 @@ README.md
 pyproject.toml
 research.py
 SYSTEM/VERSION
+SYSTEM/addons/conferences.md
+SYSTEM/addons/overleaf.md
+SYSTEM/addons/registry.json
+SYSTEM/addons/zotero.md
 SYSTEM/docs/architecture.md
 SYSTEM/docs/data-contract.md
+SYSTEM/docs/use_cases.md
 SYSTEM/examples/env.example
 SYSTEM/requirements.txt
 SYSTEM/scripts/build_manifest.py
 SYSTEM/src/research_ops/__init__.py
 SYSTEM/src/research_ops/cli.py
+SYSTEM/src/research_ops/conference.py
 SYSTEM/src/research_ops/config.py
 SYSTEM/src/research_ops/doctor.py
 SYSTEM/src/research_ops/errors.py
@@ -36,7 +43,9 @@ SYSTEM/src/research_ops/storage.py
 SYSTEM/src/research_ops/system_update.py
 SYSTEM/src/research_ops/transcript.py
 SYSTEM/system-files.txt
+SYSTEM/tests/test_addon_registry.py
 SYSTEM/tests/test_cli_subprocess.py
+SYSTEM/tests/test_conference.py
 SYSTEM/tests/test_config_inbox_search.py
 SYSTEM/tests/test_library_pdf.py
 SYSTEM/tests/test_overleaf.py

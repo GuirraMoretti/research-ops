@@ -1,19 +1,47 @@
 # Research-Ops
 
-Research-Ops é uma central local para operações de pesquisa acadêmica. O projeto
-descobre literatura científica, mantém um inbox cumulativo, integra Zotero e
-BibTeX, baixa PDFs Open Access, sincroniza o manuscrito com o Overleaf, sanitiza
-transcrições e atualiza sua própria camada de sistema com rollback seguro.
+Research-Ops é uma central local de operações de pesquisa acadêmica. Ela conecta
+descoberta de literatura, gestão de referências, escrita do manuscrito e
+acompanhamento de conferências em um único sistema controlável.
+
+## Como funciona
+
+O ciclo de trabalho tem três fases:
+
+1. **Descoberta** — `pesquisar` varre OpenAlex, Semantic Scholar, Crossref e DBLP
+   e apresenta candidatos ranqueados. Nada é salvo sem sua confirmação.
+
+2. **Triagem** — `inbox` lista as descobertas ativas. Com o addon **Zotero** ativo,
+   `biblioteca add` leva o artigo confirmado para sua biblioteca. Com o addon
+   **Conferências** ativo, você registra submissões e importa reviews com uma frase.
+
+3. **Produção** — Com o addon **Overleaf** ativo, `overleaf push` sincroniza o
+   manuscrito. O BibTeX é gerado por `biblioteca sync` e salvo em `WORKSPACE/latex/`.
+
+**Toda operação mutável apresenta uma prévia por padrão. Nada é persistido sem
+confirmação explícita (`--apply`).**
+
+### Addons
+
+Os addons são módulos opcionais que requerem configuração específica. O núcleo
+(busca, inbox, doctor) funciona sem nenhum addon ativo.
+
+| Addon | Ativa quando | O que habilita |
+|---|---|---|
+| **Zotero** | `ZOTERO_API_KEY` + `ZOTERO_GROUP_ID` no `.env` | biblioteca, BibTeX, PDFs |
+| **Overleaf** | `OVERLEAF_ENABLED=true` no `.env` + `git remote overleaf` | sincronização do manuscrito |
+| **Conferências** | automático ao primeiro `conference add` | submissões, reviews, calls for papers |
+
+Use `python3 research.py doctor` para ver quais addons estão ativos e o que
+falta configurar.
+
+### Interface
 
 Há duas formas equivalentes de uso:
 
-- **linguagem natural:** uma única skill `/research-ops` interpreta o pedido e
-  carrega somente o contrato necessário;
-- **terminal:** `python3 research.py` oferece uma CLI determinística para todas
-  as operações.
-
-Toda operação mutável apresenta uma prévia por padrão. Nada é persistido sem
-`--apply`.
+- **linguagem natural:** a skill `/research-ops` interpreta o pedido e
+  executa os comandos necessários nos bastidores;
+- **terminal:** `python3 research.py` oferece a CLI determinística diretamente.
 
 ## Requisitos
 
@@ -113,6 +141,8 @@ Também funciona com linguagem natural:
 ```text
 Use research-ops para sincronizar o BibTeX.
 Use research-ops para sanitizar WORKSPACE/transcricoes/originais/entrevista.html.
+Vou enviar meu poster para https://icsob2026.github.io/Posters/.
+Recebi o review da ICSOB — importe este PDF como review do meu poster.
 ```
 
 O router em `.agents/skills/research-ops/SKILL.md` escolhe um contrato em
@@ -273,8 +303,12 @@ python3 research.py overleaf push
 python3 research.py overleaf push --apply
 ```
 
-Pull e push exigem árvore Git limpa. Push exige pull recente. O manuscrito é
-compilado com `latexmk`, e conflitos nunca são resolvidos automaticamente.
+Pull e push exigem que apenas `WORKSPACE/latex/` esteja limpo; alterações no
+restante do projeto não bloqueiam a sincronização. O remoto Overleaf é clonado
+em diretório temporário, sem commits ou stashes no Git raiz. Push exige pull
+recente e é bloqueado se colaboradores tiverem alterado o Overleaf desde esse
+pull. O manuscrito é compilado com `latexmk` antes de substituir ou enviar
+arquivos.
 
 ### Transcrições do noScribe
 
@@ -354,11 +388,18 @@ AGENTS.md
         ├── pdf.md
         ├── overleaf.md
         ├── transcript.md
+        ├── conference.md
         ├── doctor.md
         └── system.md
 
 research.py                      # entrypoint único
 └── SYSTEM/src/research_ops/     # lógica determinística e integrações
+
+SYSTEM/addons/                   # registro e documentação de addons opcionais
+├── registry.json
+├── zotero.md
+├── overleaf.md
+└── conferences.md
 
 WORKSPACE/                       # dados permanentes do pesquisador
 ```
@@ -370,12 +411,15 @@ Responsabilidades:
 - `modes/*.md`: define o contrato de uso;
 - `research.py`: executa o subcomando;
 - `research_ops`: implementa regras, APIs e segurança;
+- `SYSTEM/addons/`: documenta cada addon e suas pré-condições;
 - `WORKSPACE`: contém todos os dados científicos do usuário.
 
 Consulte também:
 
+- `SYSTEM/docs/use_cases.md` — 14 casos de uso do ponto de vista do pesquisador;
 - `SYSTEM/docs/architecture.md`;
 - `SYSTEM/docs/data-contract.md`.
+
 
 ## Segurança operacional
 

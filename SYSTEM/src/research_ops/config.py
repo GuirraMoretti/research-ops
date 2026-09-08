@@ -67,6 +67,14 @@ class ProjectPaths:
         legacy = self.latex / "referencias.bib"
         return nested if nested.parent.exists() else legacy
 
+    @property
+    def conferences(self) -> Path:
+        return self.workspace / "conferencias"
+
+    @property
+    def addons_dir(self) -> Path:
+        return self.root / "SYSTEM" / "addons"
+
 
 def normalize_doi(value: object | None) -> str:
     """Return a lowercase bare DOI with common URL and punctuation wrappers removed."""
@@ -169,3 +177,63 @@ def query_from_context(path: str | Path) -> tuple[str, bool]:
     if not selected:
         raise ValueError("nenhuma palavra-chave configurada no contexto")
     return " OR ".join(f'"{value}"' for value in selected), bool(quoted_values)
+
+
+def active_addons(
+    paths: ProjectPaths,
+    environ: Mapping[str, str] | None = None,
+) -> dict[str, bool]:
+    """Return a mapping of addon_id -> is_active for each registered addon.
+
+    Logic per addon:
+    - zotero:       ZOTERO_API_KEY and ZOTERO_GROUP_ID present in env.
+    - overleaf:     OVERLEAF_ENABLED=true in env AND git remote 'overleaf' exists.
+    - conferences:  WORKSPACE/conferencias/ directory exists.
+    """
+    import json
+    import subprocess
+
+    env = load_project_env(paths, environ)
+    result: dict[str, bool] = {}
+
+    # Zotero: requires API key + group
+    result["zotero"] = bool(
+        env.get("ZOTERO_API_KEY", "").strip()
+        and env.get("ZOTERO_GROUP_ID", "").strip()
+    )
+
+    # Overleaf: requires flag in .env AND git remote
+    overleaf_flag = env.get("OVERLEAF_ENABLED", "").strip().lower() == "true"
+    if overleaf_flag:
+        try:
+            proc = subprocess.run(
+                ["git", "remote"],
+                cwd=paths.root,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+            result["overleaf"] = "overleaf" in proc.stdout.split()
+        except OSError:
+            result["overleaf"] = False
+    else:
+        result["overleaf"] = False
+
+    # Conferences: directory presence
+    result["conferences"] = paths.conferences.is_dir()
+
+    # Load any extra addons declared in registry.json not handled above
+    registry_path = paths.addons_dir / "registry.json"
+    if registry_path.is_file():
+        try:
+            registry = json.loads(registry_path.read_text(encoding="utf-8"))
+            for addon in registry.get("addons", []):
+                addon_id = addon.get("id", "")
+                if addon_id not in result:
+                    required = addon.get("required_env", [])
+                    result[addon_id] = all(env.get(k, "").strip() for k in required)
+        except (json.JSONDecodeError, KeyError):
+            pass
+
+    return result
