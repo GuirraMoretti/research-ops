@@ -14,6 +14,7 @@ MODES = {
     "transcript.md",
     "doctor.md",
     "system.md",
+    "conference.md",
 }
 
 

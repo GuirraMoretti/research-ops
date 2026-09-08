@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "addons": [
+    {
+      "id": "zotero",
+      "name": "Zotero",
+      "description": "Biblioteca de referências com BibTeX e PDFs",
+      "required_env": ["ZOTERO_API_KEY", "ZOTERO_GROUP_ID"],
+      "optional_env": ["ZOTERO_PRODUCTION_COLLECTION_ID"],
+      "affects_modes": ["library"],
+      "workspace_paths": []
+    },
+    {
+      "id": "overleaf",
+      "name": "Overleaf",
+      "description": "Sincronização Git isolada com manuscrito LaTeX",
+      "required_env": ["OVERLEAF_ENABLED"],
+      "required_git_remote": "overleaf",
+      "affects_modes": ["overleaf"],
+      "workspace_paths": ["latex/"]
+    },
+    {
+      "id": "conferences",
+      "name": "Conferências",
+      "description": "Rastreamento de submissões, reviews e calls for papers",
+      "required_env": [],
+      "optional_env": [],
+      "affects_modes": ["conference"],
+      "workspace_paths": ["conferencias/"]
+    }
+  ]
+}

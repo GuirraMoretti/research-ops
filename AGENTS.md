@@ -52,7 +52,12 @@ O agente deve classificar cada interação antes de agir:
 - **`WORKSPACE/blacklist.md`**: Filtro de exclusão global (papers descartados).
 - **`WORKSPACE/diario_pesquisa.md`**: Registro de hipóteses, ideias e diário de bordo do pesquisador (Aprendizado Contínuo).
 - **`WORKSPACE/latex/`**: Manuscrito, BibTeX, figuras e integração com Overleaf.
+- **`WORKSPACE/pdfs/`**: PDFs científicos Open Access.
+- **`WORKSPACE/transcricoes/`**: Transcrições brutas protegidas (`originais/`) e cópias sanitizadas (`sanitizadas/`).
+- **`WORKSPACE/conferencias/`**: Ciclo de submissões, reviews, guidelines e calls for papers por conferência.
+- **`WORKSPACE/suporte/`**: Artefatos conceituais, instrumentais, matrizes e notas adicionais de apoio à pesquisa.
 - **`.agents/skills/research-ops/`**: Router único e contratos operacionais.
+- **`SYSTEM/addons/`**: Registro central e documentação de integrações opcionais (Zotero, Overleaf, Conferências).
 - **`SYSTEM/src/research_ops/`**: Implementação determinística e testável.
 - **`SYSTEM/tests/`**: Testes da camada substituível do projeto.
 

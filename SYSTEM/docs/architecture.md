@@ -13,7 +13,7 @@ flowchart TD
     C --> D[SYSTEM/src/research_ops]
     D --> E[APIs acadêmicas]
     D --> F[Zotero e Unpaywall]
-    D --> G[Git subtree e LaTeX]
+    D --> G[Clone Overleaf isolado e LaTeX]
     D --> I[noScribe e anonimização local]
     D --> H[WORKSPACE protegido]
 ```
@@ -82,13 +82,19 @@ antes do download.
 
 ## Overleaf
 
-O adaptador valida repositório, remoto, prefixo, árvore limpa, pull recente e
-compilação antes de operações mutáveis. A compilação usa diretório temporário
-para não gerar artefatos no manuscrito.
+O adaptador valida repositório raiz, remoto, prefixo, limpeza restrita ao
+diretório LaTeX, pull recente e compilação antes de operações mutáveis. O GitHub
+continua responsável pelo projeto inteiro, incluindo `WORKSPACE/latex/`, mas o
+remoto Overleaf é manipulado somente em clones temporários.
 
-Pull e push são prévias por padrão. Um push requer pull recente. Conflitos,
-autenticação e compilação falha interrompem o fluxo; conflitos nunca são
-resolvidos automaticamente.
+No pull, a versão remota é compilada antes de substituir o diretório LaTeX, sem
+alterar o índice ou criar commits no Git raiz. No push, somente arquivos LaTeX
+rastreados pelo GitHub são copiados para o clone temporário. O envio é bloqueado
+se o commit remoto divergir daquele registrado pelo último pull.
+
+Pull e push são prévias por padrão. Alterações fora do diretório LaTeX não
+bloqueiam a operação. Autenticação, compilação falha, mudanças locais pendentes
+no manuscrito ou uma atualização remota concorrente interrompem o fluxo.
 
 ## Transcrições
 

@@ -31,6 +31,7 @@ Determinar o modo pela intenção, mesmo quando o usuário não usa um subcomand
 | iniciar regras ou anonimizar/sanitizar uma transcrição | `modes/transcript.md` |
 | diagnosticar ou verificar o ambiente | `modes/doctor.md` |
 | verificar release, atualizar ou restaurar o Research-Ops | `modes/system.md` |
+| enviar artigo para conferência, importar review ou call, consultar submissões | `modes/conference.md` |
 
 Tratar `/research-ops` e `$research-ops` como superfícies equivalentes. Se o
 cliente não registrar slash commands, aceitar a forma natural: “Use research-ops
@@ -60,6 +61,7 @@ Research-Ops — Central de Comandos
   pdf           Baixar PDFs Open Access
   overleaf      Consultar, puxar ou enviar o manuscrito
   transcrição   Criar regras e gerar cópia sanitizada
+  conferência   Submissões, reviews e calls for papers
   doctor        Diagnosticar o ambiente
   sistema       Verificar, atualizar ou restaurar o Research-Ops
 
@@ -69,4 +71,5 @@ Exemplos:
   /research-ops leve os artigos 1 e 2 ao Zotero
   /research-ops baixe o PDF do DOI 10.xxxx/xxxx
   /research-ops mostre o status do Overleaf
+  /research-ops vou enviar meu poster para https://icsob2026.github.io/Posters/
 ```
