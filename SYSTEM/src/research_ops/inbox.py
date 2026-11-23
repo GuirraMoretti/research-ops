@@ -46,6 +46,43 @@ def parse_items(content: str) -> list[InboxItem]:
     ]
 
 
+def _item_summary(item: InboxItem, *, section: str) -> dict[str, object]:
+    year_match = re.search(r"^\d+\.\s+\*\*\[([^\]]*)\]", item.block)
+    score_match = re.search(r"\*Score:\*\s*([0-9.+-]+)", item.block, re.I)
+    link_match = re.search(r"\*Link/DOI:\*\s*(\S+)", item.block, re.I)
+    dois = sorted(item.dois)
+    identifier = dois[0] if dois else (link_match.group(1) if link_match else "")
+    return {
+        "number": item.number,
+        "year": year_match.group(1).strip() if year_match else "N/A",
+        "title": item.title,
+        "score": float(score_match.group(1)) if score_match else None,
+        "identifier": identifier,
+        "dois": dois,
+        "section": section,
+    }
+
+
+def list_inbox_items(
+    paths: ProjectPaths, *, include_history: bool = False
+) -> dict[str, object]:
+    """Return structured active (and optionally historical) items from the inbox."""
+    if not paths.inbox.exists():
+        return {"active_count": 0, "history_count": 0, "items": []}
+    content = paths.inbox.read_text(encoding="utf-8")
+    offset = _history_offset(content)
+    active_items = [_item_summary(item, section="active") for item in parse_items(content[:offset])]
+    history_items = [
+        _item_summary(item, section="history") for item in parse_items(content[offset:])
+    ]
+    items = active_items + history_items if include_history else active_items
+    return {
+        "active_count": len(active_items),
+        "history_count": len(history_items),
+        "items": items,
+    }
+
+
 def known_identifiers(content: str) -> tuple[set[str], set[str]]:
     dois = {
         normalize_doi(value)

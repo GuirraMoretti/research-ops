@@ -99,7 +99,7 @@ class ActiveAddonsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             paths = self._make_paths(Path(temp))
             addons = active_addons(paths, environ={})
-            for addon_id in ("zotero", "overleaf", "conferences"):
+            for addon_id in ("zotero", "overleaf", "conferences", "whisper"):
                 with self.subTest(addon=addon_id):
                     self.assertIn(addon_id, addons)
 
@@ -122,6 +122,8 @@ class DoctorAddonChecksTests(unittest.TestCase):
         self.assertIn("addon:zotero", check_names)
         self.assertIn("addon:overleaf", check_names)
         self.assertIn("addon:conferences", check_names)
+        self.assertIn("addon:whisper", check_names)
+        self.assertIn("privacy-tracking", check_names)
 
 
 if __name__ == "__main__":

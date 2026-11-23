@@ -220,11 +220,36 @@ real do ponto de vista do pesquisador e os contratos que o sistema deve honrar.
 
 ---
 
+## UC-15: Iniciar novo projeto de pesquisa (conferência + brief)
+
+**Ator:** Pesquisador
+**Gatilho:** *"Quero iniciar uma nova pesquisa para a conferência ICSOB 2026 (https://icsob2026.github.io/). Estou pensando em investigar como Product Operations impacta entrega contínua."*
+**Pré-condições:** Nenhuma (cria conferência, contexto, diário e `.env` sob demanda)
+**Fluxo principal:**
+1. Agente lê `modes/init.md` e `modes/_shared.md`
+2. Se o pesquisador não tiver enviado a URL da conferência, pergunta se possui a URL (permitindo prosseguir offline caso não tenha)
+3. Agente propõe tema, objetivo e palavras-chave estruturados a partir do brief informado e executa:
+   - `python3 research.py init --conference "ICSOB 2026" --conference-url URL --topic "..." --brief "..." --keywords ... --non-interactive` (prévia)
+4. Prévia lista conferência a criar/reutilizar, `WORKSPACE/contexto_pesquisa.md`, entrada no `WORKSPACE/diario_pesquisa.md` e `WORKSPACE/.env`
+5. Pesquisador confirma; CLI executa com `--apply`
+6. Agente informa os artefatos criados e oferece executar `python3 research.py search` (prévia) como próximo passo
+
+**Fluxos alternativos:**
+- Conferência já existe → `init` reutiliza a pasta existente sem sobrescrever arquivos e baixa `call.md` somente se ausente e se `--conference-url` for informado
+- `--draft-title` informado → registra também uma submissão inicial com `status=draft` em `WORKSPACE/conferencias/<slug>/submissoes/`
+- `WORKSPACE/contexto_pesquisa.md` já personalizado → preservado intacto salvo `--overwrite` explícito
+
+**Pós-condição:** conferência criada/vinculada (`WORKSPACE/conferencias/<slug>/`), `contexto_pesquisa.md` pronto para `search`, brief registrado com timestamp em `diario_pesquisa.md` e `.env` protegido (`0600` em POSIX)
+**Invariantes:** prévia obrigatória antes de `--apply`; diário sempre append-only; contexto customizado nunca sobrescrito sem `--overwrite`; busca inicial só executa após oferta confirmada
+
+---
+
 ## Matriz de Invariantes Globais
 
 | Invariante | Contratos afetados |
 |---|---|
 | Toda operação mutável exige confirmação explícita | todos os modos |
+| `init` preserva contexto customizado sem `--overwrite` e apenas acrescenta ao diário | init |
 | Inbox é sempre append-only e cumulativo | search, library, inbox |
 | `WORKSPACE/` nunca é tocado por `system update` | system |
 | Score ≤ 0 nunca entra no inbox | search |

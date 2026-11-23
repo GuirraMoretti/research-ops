@@ -1,0 +1,43 @@
+name: Release Package
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify manifest integrity
+        run: |
+          python3 SYSTEM/scripts/build_manifest.py
+          git diff --exit-code SYSTEM/manifest.json
+      - name: Build release archive from manifest
+        run: |
+          python3 - <<'PY'
+          import json
+          import zipfile
+          from pathlib import Path
+
+          manifest = json.loads(Path("SYSTEM/manifest.json").read_text(encoding="utf-8"))
+          version = manifest["version"]
+          archive = Path(f"research-ops-{version}.zip")
+          with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+              zf.write("SYSTEM/manifest.json", "SYSTEM/manifest.json")
+              for rel in manifest["files"]:
+                  zf.write(rel, rel)
+          print(f"Created {archive} with {len(manifest['files']) + 1} files")
+          PY
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: research-ops-*.zip
+          generate_release_notes: true

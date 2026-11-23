@@ -27,6 +27,16 @@
       "optional_env": [],
       "affects_modes": ["conference"],
       "workspace_paths": ["conferencias/"]
+    },
+    {
+      "id": "whisper",
+      "name": "Whisper (faster-whisper)",
+      "description": "Transcrição local de áudio/vídeo com CTranslate2 e filtro VAD",
+      "required_env": [],
+      "optional_env": ["WHISPER_MODEL", "WHISPER_LANGUAGE", "WHISPER_DEVICE"],
+      "optional_extra": "whisper",
+      "affects_modes": ["transcript"],
+      "workspace_paths": ["transcricoes/originais/"]
     }
   ]
 }

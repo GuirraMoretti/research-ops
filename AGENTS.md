@@ -1,20 +1,22 @@
 # 🏛️ Arquitetura do Assistente de Engenharia Acadêmica
 
-Este projeto utiliza o `AGENTS.md` como **Orquestrador Central** compartilhado por Antigravity e Codex. Uma única skill operacional é ativada apenas sob demanda explícita.
+Este projeto utiliza o `AGENTS.md` como **Orquestrador Central** compartilhado por **Antigravity, Codex e Claude Code**. Uma única skill operacional é ativada apenas sob demanda explícita.
 
 ## Compatibilidade dos workspaces
 
-- Antigravity e Codex devem tratar este arquivo como a fonte canônica das regras do repositório.
-- As skills ficam exclusivamente em `.agents/skills/`, caminho canônico compartilhado por Antigravity e Codex.
+- Antigravity, Codex e Claude Code devem tratar este arquivo (`AGENTS.md`) como a fonte canônica única das regras do repositório.
+- `CLAUDE.md` na raiz existe exclusivamente como um ponteiro mínimo (`@AGENTS.md`) para o Claude Code; nenhuma regra ou skill deve ser duplicada nele.
+- As skills ficam exclusivamente em `.agents/skills/`, caminho canônico compartilhado por todos os agentes.
 - Quando uma tarefa corresponder à descrição de uma skill, leia o respectivo `SKILL.md` por completo antes de executar seus comandos.
 - Não crie cópias específicas por provedor; regras e scripts devem continuar neutros em relação ao modelo.
 
 ### Registro de skills
 
 - **Research-Ops:** use `.agents/skills/research-ops/SKILL.md` como entrada única
-  para busca, inbox, Zotero, PDFs, BibTeX, Overleaf, transcrições, diagnóstico e
-  manutenção do sistema. O router carrega apenas o contrato necessário em
-  `.agents/skills/research-ops/modes/`.
+  para início de projeto (conferência + brief), busca, inbox, Zotero, PDFs,
+  BibTeX, Overleaf, conferências, transcrições (`faster-whisper` + anonimização),
+  diagnóstico e manutenção do sistema. O router carrega apenas o contrato
+  necessário em `.agents/skills/research-ops/modes/`.
 
 ---
 
@@ -57,7 +59,7 @@ O agente deve classificar cada interação antes de agir:
 - **`WORKSPACE/conferencias/`**: Ciclo de submissões, reviews, guidelines e calls for papers por conferência.
 - **`WORKSPACE/suporte/`**: Artefatos conceituais, instrumentais, matrizes e notas adicionais de apoio à pesquisa.
 - **`.agents/skills/research-ops/`**: Router único e contratos operacionais.
-- **`SYSTEM/addons/`**: Registro central e documentação de integrações opcionais (Zotero, Overleaf, Conferências).
+- **`SYSTEM/addons/`**: Registro central e documentação de integrações opcionais (Zotero, Overleaf, Conferências, Whisper).
 - **`SYSTEM/src/research_ops/`**: Implementação determinística e testável.
 - **`SYSTEM/tests/`**: Testes da camada substituível do projeto.
 

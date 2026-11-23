@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SKILL_ROOT = ROOT / ".agents" / "skills" / "research-ops"
 MODES = {
+    "init.md",
     "search.md",
     "inbox.md",
     "library.md",

@@ -2,17 +2,26 @@
 
 ## Contrato
 
-Ler o inbox, apresentar descobertas ativas e resolver referências do usuário para
-DOIs, URLs ou títulos sem alterar o arquivo diretamente.
+Ler o inbox de forma determinística via CLI, apresentar descobertas ativas e
+resolver referências do usuário para DOIs, URLs ou títulos sem alterar o arquivo
+diretamente.
 
 ## Entrada
 
 Aceitar pedidos por número, intervalo, título, DOI, URL, “todos” ou “todos exceto”.
-Ler `WORKSPACE/inbox_pesquisa.md` e distinguir a área ativa das seções históricas.
+Distinguir sempre a área ativa das seções históricas.
 
 ## Execução
 
-Para consulta, ler e resumir os itens ativos com número, ano, título, score e
+Usar o comando determinístico:
+
+```bash
+python3 research.py inbox list
+python3 research.py inbox list --json
+python3 research.py inbox list --all
+```
+
+Para consulta, resumir os itens ativos com número, ano, título, score e
 identificador. Para uma seleção destinada a outra operação, mostrar o mapeamento
 resolvido antes de carregar o contrato de destino.
 

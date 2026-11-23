@@ -223,6 +223,11 @@ def active_addons(
     # Conferences: directory presence
     result["conferences"] = paths.conferences.is_dir()
 
+    # Whisper: optional faster-whisper package installed
+    import importlib.util
+
+    result["whisper"] = importlib.util.find_spec("faster_whisper") is not None
+
     # Load any extra addons declared in registry.json not handled above
     registry_path = paths.addons_dir / "registry.json"
     if registry_path.is_file():

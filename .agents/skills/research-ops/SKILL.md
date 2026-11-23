@@ -23,6 +23,7 @@ Determinar o modo pela intenção, mesmo quando o usuário não usa um subcomand
 | Intenção ou entrada | Contrato |
 |---|---|
 | vazio, ajuda, menu, funcionalidades | mostrar o menu abaixo |
+| iniciar novo projeto de pesquisa, configurar workspace, conferência + brief inicial | `modes/init.md` |
 | pesquisar, buscar, localizar artigos ou executar retrieval | `modes/search.md` |
 | mostrar, listar ou selecionar descobertas do inbox | `modes/inbox.md` |
 | adicionar ao Zotero, promover, sincronizar BibTeX, deduplicar ou descartar | `modes/library.md` |
@@ -55,6 +56,7 @@ Quando não houver argumentos, mostrar:
 ```text
 Research-Ops — Central de Comandos
 
+  iniciar       Iniciar novo projeto de pesquisa (conferência + brief)
   pesquisar     Buscar e ranquear literatura científica
   inbox         Listar e selecionar descobertas
   biblioteca    Zotero, promoção, BibTeX, duplicatas e descartes

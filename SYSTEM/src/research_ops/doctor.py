@@ -93,7 +93,7 @@ class Doctor:
         else:
             self.add(
                 "env-file",
-                "warn",
+                "info",
                 (
                     "credenciais opcionais ausentes em WORKSPACE/.env ou "
                     f"{project_env_path(self.paths)}"
@@ -104,7 +104,7 @@ class Doctor:
         else:
             self.add(
                 "unpaywall-config",
-                "warn",
+                "info",
                 "UNPAYWALL_EMAIL ausente; downloads de PDF ficarão bloqueados",
             )
         return env
@@ -117,6 +117,7 @@ class Doctor:
             "zotero": "Zotero — biblioteca de referências",
             "overleaf": "Overleaf — sincronização LaTeX",
             "conferences": "Conferências — submissões e reviews",
+            "whisper": "Whisper — transcrição local com faster-whisper",
         }
         _hints = {
             "zotero": "configure ZOTERO_API_KEY e ZOTERO_GROUP_ID em WORKSPACE/.env",
@@ -125,6 +126,7 @@ class Doctor:
                 "e git remote add overleaf <URL>"
             ),
             "conferences": "addon ativado automaticamente com o primeiro 'conference add'",
+            "whisper": "instale o extra opcional com 'pip install -e \".[whisper]\"'",
         }
 
         for addon_id, is_active in addons.items():
@@ -133,7 +135,7 @@ class Doctor:
                 self.add(f"addon:{addon_id}", "ok", f"ativo — {label}")
             else:
                 hint = _hints.get(addon_id, "configure para ativar")
-                self.add(f"addon:{addon_id}", "warn", f"inativo — {hint}")
+                self.add(f"addon:{addon_id}", "info", f"inativo (opcional) — {hint}")
 
 
     def _structure(self) -> None:
@@ -256,6 +258,32 @@ class Doctor:
                 else "WORKSPACE/.env não rastreado"
             ),
         )
+        sensitive_transcript_files = [
+            "WORKSPACE/transcricoes/mapeamento_participantes.json",
+            "WORKSPACE/transcricoes/regras_anonimizacao.json",
+        ]
+        tracked_sensitive = [
+            rel
+            for rel in sensitive_transcript_files
+            if subprocess.run(
+                ["git", "ls-files", "--error-unmatch", rel],
+                cwd=self.paths.root,
+                text=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            ).returncode
+            == 0
+        ]
+        self.add(
+            "privacy-tracking",
+            "error" if tracked_sensitive else "ok",
+            (
+                f"arquivos sensíveis rastreados pelo Git: {', '.join(tracked_sensitive)}"
+                if tracked_sensitive
+                else "mapas privados de transcrição não rastreados"
+            ),
+        )
         remotes = subprocess.run(
             ["git", "remote"],
             cwd=self.paths.root,
@@ -267,7 +295,7 @@ class Doctor:
         configured = "overleaf" in remotes.stdout.split()
         self.add(
             "overleaf-config",
-            "ok" if configured else "warn",
+            "ok" if configured else "info",
             "remoto opcional configurado" if configured else "remoto opcional não configurado",
         )
 
@@ -340,7 +368,7 @@ class Doctor:
             self._strict_network(env)
         counts = {
             status: sum(check.status == status for check in self.checks)
-            for status in ("ok", "warn", "error")
+            for status in ("ok", "info", "warn", "error")
         }
         return {
             "status": "error" if counts["error"] else "ok",
@@ -351,11 +379,13 @@ class Doctor:
 
 
 def format_doctor(report: dict[str, Any]) -> str:
+    summary = report["summary"]
     lines = [
-        f"Research-Ops doctor: {report['summary']['ok']} ok, "
-        f"{report['summary']['warn']} avisos, {report['summary']['error']} erros"
+        f"Research-Ops doctor: {summary['ok']} ok, "
+        f"{summary.get('info', 0)} opcionais, "
+        f"{summary['warn']} avisos, {summary['error']} erros"
     ]
-    icons = {"ok": "[ok]", "warn": "[aviso]", "error": "[erro]"}
+    icons = {"ok": "[ok]", "info": "[info]", "warn": "[aviso]", "error": "[erro]"}
     for check in report["checks"]:
         lines.append(f"{icons[check['status']]} {check['name']}: {check['detail']}")
     return "\n".join(lines)
