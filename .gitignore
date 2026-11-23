@@ -34,6 +34,7 @@ WORKSPACE/pdfs/
 # Mídia, transcrições brutas e mapas de identidade permanecem locais.
 WORKSPACE/transcricoes/originais/
 WORKSPACE/transcricoes/regras_anonimizacao.json
+WORKSPACE/transcricoes/sanitizadas/pendentes/
 WORKSPACE/transcricoes/**/*.mp4
 WORKSPACE/transcricoes/**/*.mov
 WORKSPACE/transcricoes/**/*.mkv

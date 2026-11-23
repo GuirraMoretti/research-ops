@@ -109,6 +109,10 @@ def build_parser() -> argparse.ArgumentParser:
     sanitize.add_argument("--rules", type=Path)
     sanitize.add_argument("--output", type=Path)
     sanitize.add_argument(
+        "--format", dest="output_format", choices=["txt"],
+        help="converte TXT, HTML, VTT, SRT, JSON segments ou PDF em TXT UTF-8",
+    )
+    sanitize.add_argument(
         "--redact-dates",
         action="store_true",
         help="substitui datas exatas por [DATA]; por padrão apenas sinaliza",
@@ -119,6 +123,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="autoriza substituir uma cópia sanitizada já existente",
     )
     _mutation_flags(sanitize)
+    organize = transcript_commands.add_parser(
+        "organize", help="organiza o corpus numerado em TXT por participante, sem mover originais"
+    )
+    organize.add_argument("--interviewer", help="nome do entrevistador a pseudonimizar localmente")
+    _mutation_flags(organize)
 
     system = subcommands.add_parser("system", help="integridade e atualização do sistema")
     system_commands = system.add_subparsers(dest="system_command", required=True)
@@ -305,6 +314,12 @@ def main(argv: Sequence[str] | None = None, *, root: Path | None = None) -> int:
 
             if args.transcript_command == "init":
                 print(initialize_rules(paths, apply=args.apply))
+            elif args.transcript_command == "organize":
+                from .transcript_batch import organize_transcripts
+
+                print(json.dumps(organize_transcripts(
+                    paths, interviewer=args.interviewer, apply=args.apply,
+                ), ensure_ascii=False, indent=2))
             else:
                 result = sanitize_transcript(
                     args.input,
@@ -313,6 +328,7 @@ def main(argv: Sequence[str] | None = None, *, root: Path | None = None) -> int:
                     rules=args.rules,
                     redact_dates=args.redact_dates,
                     overwrite=args.overwrite,
+                    output_format=args.output_format,
                     apply=args.apply,
                 )
                 print(result.to_json())

@@ -42,6 +42,8 @@ SYSTEM/src/research_ops/search.py
 SYSTEM/src/research_ops/storage.py
 SYSTEM/src/research_ops/system_update.py
 SYSTEM/src/research_ops/transcript.py
+SYSTEM/src/research_ops/transcript_batch.py
+SYSTEM/src/research_ops/transcript_formats.py
 SYSTEM/system-files.txt
 SYSTEM/tests/test_addon_registry.py
 SYSTEM/tests/test_cli_subprocess.py
@@ -52,3 +54,5 @@ SYSTEM/tests/test_overleaf.py
 SYSTEM/tests/test_skill_contracts.py
 SYSTEM/tests/test_system_update.py
 SYSTEM/tests/test_transcript.py
+SYSTEM/tests/test_transcript_batch.py
+SYSTEM/tests/test_transcript_formats.py

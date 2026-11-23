@@ -15,6 +15,7 @@ from typing import Any
 from .config import ProjectPaths
 from .errors import ConfigurationError, SafetyError
 from .storage import locked_atomic_write_text
+from .transcript_formats import TXT_INPUT_SUFFIXES, extract_txt
 
 SUPPORTED_SUFFIXES = {".html", ".txt", ".vtt"}
 MAX_TRANSCRIPT_BYTES = 50 * 1024 * 1024
@@ -157,14 +158,17 @@ def _load_rules(path: Path | None) -> dict[str, str]:
         if not isinstance(replacement, str) or not replacement.strip():
             raise ConfigurationError("cada substituição deve ser uma string não vazia")
         if source == replacement:
-            raise ConfigurationError(f"regra sem efeito para {source!r}")
+            raise ConfigurationError("regra de substituição sem efeito")
         rules[source] = replacement
     return rules
 
 
 class _Sanitizer:
-    def __init__(self, literals: dict[str, str], *, redact_dates: bool) -> None:
+    def __init__(
+        self, literals: dict[str, str], *, redact_dates: bool, speaker_prefix: str = "P"
+    ) -> None:
         self.literals = sorted(literals.items(), key=lambda item: len(item[0]), reverse=True)
+        self.speaker_prefix = speaker_prefix
         self.redact_dates = redact_dates
         self.replacements: Counter[str] = Counter()
         self.review_flags: Counter[str] = Counter()
@@ -172,20 +176,23 @@ class _Sanitizer:
 
     def sanitize(self, value: str) -> str:
         text = value
-        for literal, replacement in self.literals:
-            pattern = re.compile(
-                rf"(?<!\w){re.escape(literal)}(?!\w)",
-                re.I,
-            )
+        if self.literals:
+            alternatives = "|".join(re.escape(literal) for literal, _ in self.literals)
+            pattern = re.compile(rf"(?<!\w)(?:{alternatives})(?!\w)", re.I)
             text, count = pattern.subn(
-                lambda _match, value=replacement: value,
+                lambda match: next(
+                    replacement for literal, replacement in self.literals
+                    if re.fullmatch(re.escape(literal), match.group(), re.I)
+                ),
                 text,
             )
             self.replacements["literal"] += count
 
         def speaker_replacement(match: re.Match[str]) -> str:
             original = match.group("number")
-            label = self.speakers.setdefault(original, f"[P{len(self.speakers) + 1:02d}]")
+            label = self.speakers.setdefault(
+                original, f"[{self.speaker_prefix}{len(self.speakers) + 1:02d}]"
+            )
             self.replacements["falante"] += 1
             return f"{match.group('indent')}{label}{match.group('colon')}"
 
@@ -276,34 +283,50 @@ def sanitize_transcript(
     rules: Path | None = None,
     redact_dates: bool = False,
     overwrite: bool = False,
+    output_format: str | None = None,
+    literal_rules: dict[str, str] | None = None,
     apply: bool,
 ) -> SanitizationResult:
     source = source.resolve()
     if not source.is_file():
         raise ConfigurationError(f"transcrição não encontrada: {source}")
     suffix = source.suffix.lower()
-    if suffix not in SUPPORTED_SUFFIXES:
-        supported = ", ".join(sorted(SUPPORTED_SUFFIXES))
+    if output_format not in {None, "txt"}:
+        raise ConfigurationError("formato de saída inválido")
+    supported_suffixes = TXT_INPUT_SUFFIXES if output_format == "txt" else SUPPORTED_SUFFIXES
+    if suffix not in supported_suffixes:
+        supported = ", ".join(sorted(supported_suffixes))
         raise ConfigurationError(f"formato não suportado; use {supported}")
     size = source.stat().st_size
     if size > MAX_TRANSCRIPT_BYTES:
         raise SafetyError("transcrição excede o limite local de 50 MiB")
     raw = source.read_bytes()
-    if b"\0" in raw:
+    if output_format == "txt":
+        content = extract_txt(raw, suffix)
+    elif b"\0" in raw:
         raise ConfigurationError("o arquivo parece binário, não uma transcrição")
-    try:
-        content = raw.decode("utf-8-sig")
-    except UnicodeDecodeError as exc:
-        raise ConfigurationError("a transcrição deve estar em UTF-8") from exc
+    else:
+        try:
+            content = raw.decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise ConfigurationError("a transcrição deve estar em UTF-8") from exc
 
+    default = default_output_path(source, paths)
+    if output_format == "txt":
+        # No source names in new output filenames, even without an identity map.
+        default = default.parent / "pendentes" / f"T_{sha256(raw).hexdigest()[:16]}.txt"
     destination = _ensure_workspace_output(
-        output or default_output_path(source, paths), paths
+        output or default, paths
     )
     if destination == source:
         raise SafetyError("a saída não pode sobrescrever a transcrição original")
-    if destination.suffix.lower() != suffix:
+    target_suffix = ".txt" if output_format == "txt" else suffix
+    if destination.suffix.lower() != target_suffix:
         raise ConfigurationError("a saída deve preservar o formato da transcrição")
-    if apply and destination.exists() and not overwrite:
+    originals = (paths.workspace / "transcricoes" / "originais").resolve()
+    if destination.is_relative_to(originals):
+        raise SafetyError("a saída não pode ser gravada na pasta de originais")
+    if destination.exists() and not overwrite:
         raise SafetyError(
             f"a saída já existe: {destination}; use --overwrite para substituí-la"
         )
@@ -312,14 +335,27 @@ def sanitize_transcript(
         if not rules.is_file():
             raise ConfigurationError(f"arquivo de regras não encontrado: {rules}")
 
-    sanitizer = _Sanitizer(_load_rules(rules), redact_dates=redact_dates)
-    sanitized = _sanitize_content(content, suffix, sanitizer)
+    if rules is not None and literal_rules is not None:
+        raise ConfigurationError("use apenas uma origem de regras")
+    literals = _load_rules(rules) if literal_rules is None else dict(literal_rules)
+    if output_format == "txt" and apply and (not literals or literals == DEFAULT_RULES["literals"]):
+        raise ConfigurationError("configure regras reais de nomes antes de gravar o TXT")
+    sanitizer = _Sanitizer(
+        literals, redact_dates=redact_dates,
+        speaker_prefix="FALANTE_" if output_format == "txt" else "P",
+    )
+    if output_format == "txt":
+        if not literals or literals == DEFAULT_RULES["literals"]:
+            sanitizer.review_flags["regras_de_nomes_ausentes"] += 1
+        if suffix == ".pdf":
+            sanitizer.review_flags["extracao_pdf_a_conferir"] += 1
+    sanitized = _sanitize_content(content, target_suffix, sanitizer)
     if apply:
         locked_atomic_write_text(destination, sanitized, paths)
 
     return SanitizationResult(
         status="completed" if apply else "preview",
-        input=str(source),
+        input=f"sha256:{sha256(raw).hexdigest()}" if output_format == "txt" else str(source),
         output=str(destination),
         source_sha256=sha256(raw).hexdigest(),
         replacements=dict(sorted(sanitizer.replacements.items())),
